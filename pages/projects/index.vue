@@ -354,7 +354,7 @@ const projects: ProjectGroup[] = [
             >! View the README to get started.
           </p>
         `,
-        Image: "images/fsx.mp4"
+        Image: "images/fsx-web.mp4"
       },
       {
         Name: "Flappy Fish",

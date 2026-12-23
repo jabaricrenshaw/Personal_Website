@@ -11,16 +11,22 @@
             <h3>{{ project.Subject }}</h3>
             <span v-html="project.Description" />
           </div>
+
           <div
-            :class="[leftAlign ? 'wrapper-left' : 'wrapper-right', 'wrapper']"
-            v-for="item in project.Projects"
+            v-for="(item, index) in project.Projects"
             :key="item.Name"
+            :class="[isLeftAligned(item, index) ? 'wrapper-left' : 'wrapper-right', 'wrapper']"
           >
-            <div :class="[leftAlign ? 'project-section-left' : 'project-section-right', 'project-section']">
+            <div
+              :class="[
+                isLeftAligned(item, index) ? 'project-section-left' : 'project-section-right',
+                'project-section'
+              ]"
+            >
               <p class="project-section-header">{{ item.Name }}</p>
-              <p class="project-section-desc">
+              <div class="project-section-desc">
                 <span v-html="item.Description" />
-              </p>
+              </div>
             </div>
             <div class="project-section-image">
               <video
@@ -42,11 +48,8 @@
                 @click="openLightbox(item)"
               >
             </div>
-            {{ swapAlign() }}
           </div>
-          <span v-if="!leftAlign">{{ swapAlign() }}</span>
         </div>
-
       </div>
     </div>
 
@@ -93,13 +96,7 @@
 import Header from '~/components/TopHeader.vue'
 import { onMounted, onUnmounted, ref } from 'vue'
 
-const leftAlign = ref<boolean>(true)
 const activeMedia = ref<{ src: string; alt: string; isVideo: boolean } | null>(null);
-
-const swapAlign = () => {
-  leftAlign.value = !leftAlign.value
-}
-
 
 interface ProjectItem {
   Name: string;
@@ -467,6 +464,20 @@ const projects: ProjectGroup[] = [
     }]
   }
 ]
+
+const flatIndexMap = new Map<ProjectItem, number>();
+let runningIndex = 0;
+for (const group of projects){
+  for (const item of group.Projects){
+    flatIndexMap.set(item, runningIndex++);
+  }
+}
+
+function isLeftAligned(item: ProjectItem, fallbackIndex: number): boolean {
+  const idx = flatIndexMap.get(item) ?? fallbackIndex;
+  return idx % 2 === 0;
+}
+
 
 function openLightbox(item: ProjectItem){
   if (!item?.Image) return;

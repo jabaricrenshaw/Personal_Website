@@ -6,12 +6,16 @@
       
       <div class="project-wrapper">
 
-        <div v-for="project in projects">
+        <div v-for="project in projects" :key="project.Subject">
           <div class="project-main-header">
             <h3>{{ project.Subject }}</h3>
             <span v-html="project.Description" />
           </div>
-          <div :class="[leftAlign ? 'wrapper-left' : 'wrapper-right', 'wrapper']" v-for="item in project.Projects">
+          <div
+            :class="[leftAlign ? 'wrapper-left' : 'wrapper-right', 'wrapper']"
+            v-for="item in project.Projects"
+            :key="item.Name"
+          >
             <div :class="[leftAlign ? 'project-section-left' : 'project-section-right', 'project-section']">
               <p class="project-section-header">{{ item.Name }}</p>
               <p class="project-section-desc">
@@ -19,7 +23,24 @@
               </p>
             </div>
             <div class="project-section-image">
-              <img :src="item.Image" class="project-section-image">
+              <video
+                v-if="item.Image && item.Image.endsWith('.mp4')"
+                :src="item.Image"
+                class="project-media project-media--clickable"
+                autoplay
+                loop
+                muted
+                playsinline
+                @click="openLightbox(item)"
+              ></video>
+              <img 
+                v-else
+                :src="item.Image"
+                :alt="item.Name"
+                class="project-media project-media--clickable"
+                loading="lazy"
+                @click="openLightbox(item)"
+              >
             </div>
             {{ swapAlign() }}
           </div>
@@ -28,24 +49,70 @@
 
       </div>
     </div>
+
+    <div
+      v-if="activeMedia"
+      class="lightbox-backdrop"
+      @click.self="closeLightbox"
+    >
+      <div class="lightbox-window" role="dialog" aria-modal="true" :aria-label="activeMedia.alt">
+        <button
+          type="button"
+          class="lightbox-close"
+          aria-label="Close preview"
+          @click="closeLightbox"
+        >
+          &times;
+        </button>
+
+        <video
+          v-if="activeMedia.isVideo"
+          :src="activeMedia.src"
+          class="lightbox-media"
+          controls
+          autoplay
+          loop
+          muted
+          playsinline
+        ></video>
+        <img
+          v-else
+          :src="activeMedia.src"
+          :alt="activeMedia.alt"
+          class="lightbox-media"
+        >
+
+        <p class="lightbox-caption">{{ activeMedia.alt }}</p>
+      </div>
+    </div>
+
   </main>
 </template>
 
 <script lang="ts" setup>
 import Header from '~/components/TopHeader.vue'
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 
-const leftAlign = ref()
-
-onMounted(() => {
-  leftAlign.value = ref(true)
-})
+const leftAlign = ref<boolean>(true)
+const activeMedia = ref<{ src: string; alt: string; isVideo: boolean } | null>(null);
 
 const swapAlign = () => {
   leftAlign.value = !leftAlign.value
 }
 
-const projects = [
+
+interface ProjectItem {
+  Name: string;
+  Description: string;
+  Image: string;
+}
+interface ProjectGroup {
+  Subject: string;
+  Description: string;
+  Projects: ProjectItem[];
+}
+
+const projects: ProjectGroup[] = [
   {
     Subject: "Machine Learning",
     Description: String.raw`
@@ -290,7 +357,7 @@ const projects = [
             >! View the README to get started.
           </p>
         `,
-        Image: "images/fsx.gif"
+        Image: "images/fsx.mp4"
       },
       {
         Name: "Flappy Fish",
@@ -316,7 +383,7 @@ const projects = [
             >!
           </p>
         `,
-        Image: "images/fish.png"
+        Image: "images/fish-resized.png"
       },
       {
         Name: "Spider \"Walk-It\" Game",
@@ -373,7 +440,7 @@ const projects = [
           >!
         </p>
       `,
-      Image: "images/rc.jpg"
+      Image: "images/rc_1.jpg"
     },
     {
       Name: "Peoplesense Dashboard",
@@ -396,10 +463,33 @@ const projects = [
           >.
         </p>
       `,
-      Image: "images/dashboard.png"
+      Image: "images/dashboard-resized.png"
     }]
   }
 ]
+
+function openLightbox(item: ProjectItem){
+  if (!item?.Image) return;
+
+  activeMedia.value = {
+    src: item.Image,
+    alt: item.Name || 'Project preview',
+    isVideo: item.Image.endsWith('.mp4'),
+  };
+}
+
+function closeLightbox(){
+  activeMedia.value = null
+}
+
+function handleKeyDown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && activeMedia.value) {
+    closeLightbox();
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', handleKeyDown));
+onUnmounted(() => window.removeEventListener('keydown', handleKeyDown));
 
 </script>
 
@@ -413,7 +503,7 @@ const projects = [
 
 <style lang="css" scoped>
 main {
-  height: 100vh;
+  min-height: 100vh;
 }
 .content {
   background-color: #212121;
@@ -449,9 +539,21 @@ main {
   text-align: left;
   width: 60%;
 }
-.project-section-image img {
-  max-height: 170px;
+
+.project-section-image {
+  width: 40%;
+  display: flex;
+  justify-content: center;
 }
+
+.project-media {
+  max-height: 170px;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
 .project-section-desc {
   padding-top: 2px;
 }
@@ -476,5 +578,68 @@ main {
 }
 .project-section-right {
   padding-left: 25px;
+}
+
+.project-media--clickable {
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.project-media--clickable:hover {
+  opacity: 0.9;
+  transform: scale(1.02);
+}
+
+.lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background-color: rgba(0, 0, 0, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.lightbox-window {
+  position: relative;
+  background-color: #181818;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 18px 20px 14px;
+  max-width: min(92vw, 960px);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85);
+}
+.lightbox-media {
+  max-width: 100%;
+  max-height: 76vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 6px;
+}
+.lightbox-close {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  background: transparent;
+  border: none;
+  color: #ffffff;
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+  opacity: 0.8;
+}
+.lightbox-close:hover {
+  opacity: 1;
+}
+.lightbox-caption {
+  margin: 10px 0 0;
+  color: #e5e5e5;
+  font-size: 0.95rem;
+  text-align: center;
 }
 </style>
